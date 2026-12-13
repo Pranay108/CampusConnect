@@ -12,6 +12,14 @@ export type NavId =
 export type RequestStatus =
   | 'Submitted'
   | 'AI Triaged'
+  | 'Under Review'
+  | 'In Progress'
+  | 'Awaiting Student'
+  | 'Resolved';
+
+export type ReferralStatus =
+  | 'Submitted'
+  | 'Under Review'
   | 'In Progress'
   | 'Awaiting Student'
   | 'Resolved';
@@ -29,6 +37,58 @@ export type ComplaintFilter =
   | 'Priority'
   | RequestStatus;
 
+export type ConcernKey =
+  | 'financial'
+  | 'health'
+  | 'academic'
+  | 'accommodation'
+  | 'mental'
+  | 'personal';
+
+export interface QuestionnaireAnswer {
+  id: string;
+  categoryKey: ConcernKey;
+  question: string;
+  answer: string;
+}
+
+export interface ReferralUpdateItem {
+  id: string;
+  sender: string;
+  time: string;
+  text: string;
+}
+
+export interface ReferralApprovedInfo {
+  concerns: string[];
+  answers: QuestionnaireAnswer[];
+  summaryNote: string;
+  overallImpact?: string;
+}
+
+export interface DepartmentReferral {
+  id: string;
+  parentRequestId: string;
+  department: string;
+  concernKeys: ConcernKey[];
+  reason: string;
+  approvedInfo: ReferralApprovedInfo;
+  approvedDocumentIds: string[];
+  status: ReferralStatus;
+  assignedStaff?: string;
+  updatedAt: string;
+  studentUpdates: ReferralUpdateItem[];
+  internalNotes: ReferralUpdateItem[];
+}
+
+export interface RequestAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  allowedDepartments: string[];
+}
+
 export interface SupportRequest {
   id: string;
   title: string;
@@ -45,7 +105,14 @@ export interface SupportRequest {
   aiExplanation?: string;
   studentName: string;
   studentId: string;
-  attachments?: string[];
+  anonymousMode?: boolean;
+  anonymousUsername?: string;
+  selectedConcerns?: ConcernKey[];
+  questionnaireAnswers?: QuestionnaireAnswer[];
+  overallImpact?: string;
+  escalated?: boolean;
+  referrals?: DepartmentReferral[];
+  attachments?: (string | RequestAttachment)[];
   timeline: {
     step: string;
     time: string;

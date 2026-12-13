@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
   ArrowUpDown,
+  Building2,
   CheckCircle2,
   Clock,
+  EyeOff,
   Paperclip,
   Search,
   Send,
@@ -16,6 +18,10 @@ import {
   maskStudentId,
   maskStudentName,
 } from '../utils/privacyMask';
+import {
+  getAttachmentName,
+  getRequestReferrals,
+} from '../utils/referralRouting';
 import { PageContainer } from '../components/layout/PageContainer';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
@@ -76,10 +82,16 @@ export const MyComplaintsPage: React.FC<MyComplaintsPageProps> = ({
             r.status !== 'Resolved'
           : r.status === activeFilter;
 
+      const referralDepts = getRequestReferrals(r)
+        .map((ref) => ref.department)
+        .join(' ')
+        .toLowerCase();
+
       const matchesQuery =
         r.title.toLowerCase().includes(query.toLowerCase()) ||
         r.id.toLowerCase().includes(query.toLowerCase()) ||
-        r.department.toLowerCase().includes(query.toLowerCase());
+        r.department.toLowerCase().includes(query.toLowerCase()) ||
+        referralDepts.includes(query.toLowerCase());
 
       return matchesStatus && matchesQuery;
     })
@@ -188,7 +200,11 @@ export const MyComplaintsPage: React.FC<MyComplaintsPageProps> = ({
                       {req.title}
                     </p>
                     <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--cc-text-muted)]">
-                      <span>{req.department}</span>
+                      <span className="truncate pr-2">
+                        {getRequestReferrals(req)
+                          .map((ref) => ref.department)
+                          .join(' + ')}
+                      </span>
                       <PriorityBadge urgency={req.urgency} />
                     </div>
                   </button>
@@ -255,10 +271,20 @@ export const MyComplaintsPage: React.FC<MyComplaintsPageProps> = ({
                     {maskStudentId(active.studentId, anonymousMode)})
                   </strong>
                 </span>
+                {active.anonymousMode && active.anonymousUsername && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--cc-accent-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--cc-primary)]">
+                    <EyeOff className="h-3 w-3" />
+                    Shared as: {active.anonymousUsername}
+                  </span>
+                )}
                 <span>
-                  Department:{' '}
+                  {getRequestReferrals(active).length > 1
+                    ? 'Departments:'
+                    : 'Department:'}{' '}
                   <strong className="font-medium text-[var(--cc-text)]">
-                    {active.department}
+                    {getRequestReferrals(active)
+                      .map((ref) => ref.department)
+                      .join(', ')}
                   </strong>
                 </span>
                 {active.assignedOfficer && (
@@ -276,7 +302,7 @@ export const MyComplaintsPage: React.FC<MyComplaintsPageProps> = ({
                 <div className="mt-3 rounded-[var(--cc-radius-md)] border border-[var(--cc-border)] bg-[var(--cc-accent-bg)]/65 p-3 text-xs text-[var(--cc-text)]">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cc-primary)]">
                     <Sparkles className="h-3.5 w-3.5" />
-                    AI Triage Explanation ({active.aiConfidence}% confidence)
+                    Routing &amp; Triage Summary ({active.aiConfidence}% confidence)
                   </span>
                   <p className="mt-1 text-[var(--cc-text-muted)]">
                     {maskPiiInText(active.aiExplanation, anonymousMode)}
@@ -286,18 +312,95 @@ export const MyComplaintsPage: React.FC<MyComplaintsPageProps> = ({
 
               {active.attachments && active.attachments.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {active.attachments.map((file) => (
-                    <span
-                      key={file}
-                      className="inline-flex items-center gap-1.5 rounded-[var(--cc-radius-sm)] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-2.5 py-1 text-xs text-[var(--cc-text)]"
-                    >
-                      <Paperclip className="h-3 w-3 text-[var(--cc-text-muted)]" />
-                      {maskPiiInText(file, anonymousMode)}
-                    </span>
-                  ))}
+                  {active.attachments.map((file, idx) => {
+                    const fileName = getAttachmentName(file);
+                    const sharedWith =
+                      typeof file !== 'string' && file.allowedDepartments.length > 0
+                        ? ` · ${file.allowedDepartments.join(', ')}`
+                        : '';
+                    return (
+                      <span
+                        key={`${fileName}-${idx}`}
+                        className="inline-flex items-center gap-1.5 rounded-[var(--cc-radius-sm)] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-2.5 py-1 text-xs text-[var(--cc-text)]"
+                      >
+                        <Paperclip className="h-3 w-3 text-[var(--cc-text-muted)]" />
+                        <span>{maskPiiInText(fileName, anonymousMode)}</span>
+                        {sharedWith && (
+                          <span className="text-[11px] text-[var(--cc-primary)]">
+                            ({sharedWith.replace(' · ', '')})
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
+
+            {/* Department Referrals & Progress */}
+            {(() => {
+              const referrals = getRequestReferrals(active);
+              const resolvedCount = referrals.filter(
+                (r) => r.status === 'Resolved'
+              ).length;
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="cc-label">
+                      Department Referrals ({resolvedCount}/{referrals.length} Resolved)
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {referrals.map((ref) => (
+                      <div
+                        key={ref.id}
+                        className="rounded-[var(--cc-radius-md)] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/55 p-3.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--cc-text)]">
+                            <Building2 className="h-3.5 w-3.5 text-[var(--cc-primary)]" />
+                            {ref.department}
+                          </span>
+                          <StatusBadge status={ref.status} />
+                        </div>
+
+                        {ref.approvedInfo.concerns.length > 0 && (
+                          <p className="text-[11px] text-[var(--cc-text-muted)]">
+                            Concern: {ref.approvedInfo.concerns.join(', ')}
+                          </p>
+                        )}
+
+                        {ref.assignedStaff && (
+                          <p className="text-[11px] text-[var(--cc-text-muted)]">
+                            Assigned: <span className="font-medium text-[var(--cc-text)]">{ref.assignedStaff}</span>
+                          </p>
+                        )}
+
+                        {ref.studentUpdates.length > 0 ? (
+                          <div className="border-t border-[var(--cc-border)] pt-2 space-y-1">
+                            {ref.studentUpdates.map((upd) => (
+                              <p
+                                key={upd.id}
+                                className="text-[11px] leading-relaxed text-[var(--cc-text)]"
+                              >
+                                <span className="font-semibold text-[var(--cc-primary)]">
+                                  {upd.sender}:
+                                </span>{' '}
+                                {upd.text}
+                              </p>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] italic text-[var(--cc-text-muted)]">
+                            Awaiting update from {ref.department}.
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Real-time Status Timeline */}
             <div>

@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import type { NavId } from '../types/navigation';
+import type { AuthAccount } from '../services/auth';
 import {
   maskEmail,
   maskInitials,
@@ -57,7 +58,25 @@ interface SidebarProps {
   pendingCount: number;
   triageCount: number;
   anonymousMode: boolean;
+  currentUser: AuthAccount;
+  onLogout: () => void;
 }
+
+const STUDENT_NAV_IDS: NavId[] = [
+  'dashboard',
+  'ai-assistant',
+  'submit-request',
+  'my-complaints',
+  'anonymous-reporting',
+  'knowledge-hub',
+];
+
+const DEPARTMENT_NAV_IDS: NavId[] = [
+  'department-portal',
+  'smart-triage',
+  'knowledge-hub',
+  'analytics',
+];
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeNav,
@@ -69,14 +88,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
   pendingCount,
   triageCount,
   anonymousMode,
+  currentUser,
+  onLogout,
 }) => {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileActionMsg, setProfileActionMsg] = useState<string | null>(null);
-  const profileRef = useRef<HTMLDivElement>(null);
+  const desktopProfileRef = useRef<HTMLDivElement>(null);
+  const mobileProfileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inDesktop = desktopProfileRef.current?.contains(target);
+      const inMobile = mobileProfileRef.current?.contains(target);
+      if (!inDesktop && !inMobile) {
         setProfileMenuOpen(false);
       }
     };
@@ -108,13 +133,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setTimeout(() => setProfileActionMsg(null), 2200);
   };
 
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    currentUser.role === 'department'
+      ? DEPARTMENT_NAV_IDS.includes(item.id)
+      : STUDENT_NAV_IDS.includes(item.id)
+  );
+
   const renderSidebarBody = (isMobile: boolean) => {
     const isCollapsed = !isMobile && collapsed;
-    const displayName = maskStudentName('Pranay Burgalkar', anonymousMode);
-    const displayInitials = maskInitials('PB', anonymousMode);
-    const displaySubtitle = maskProfileSubtitle('Student · B.Tech CSE', anonymousMode);
-    const displayId = maskStudentId('CS22B1042', anonymousMode);
-    const displayEmail = maskEmail('pranay.b@university.edu', anonymousMode);
+    const shouldMask = anonymousMode && currentUser.role === 'student';
+    const displayName = maskStudentName(currentUser.name, shouldMask);
+    const displayInitials = maskInitials(currentUser.initials, shouldMask);
+    const displaySubtitle = maskProfileSubtitle(currentUser.subtitle, shouldMask);
+    const displayId = maskStudentId(currentUser.studentId, shouldMask);
+    const displayEmail = maskEmail(currentUser.email, shouldMask);
 
     return (
       <div className="cc-theme-transition flex h-full flex-col bg-[var(--cc-sidebar-bg)] text-white select-none">
@@ -189,7 +221,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="flex-1 overflow-y-auto px-3.5 py-2 space-y-1"
           aria-label="Primary Navigation"
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
             const badge = getBadge(item.id);
@@ -250,7 +282,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
 
         {/* Bottom Profile Section */}
-        <div ref={profileRef} className="relative shrink-0 p-3.5">
+        <div
+          ref={isMobile ? mobileProfileRef : desktopProfileRef}
+          className="relative shrink-0 p-3.5"
+        >
           {profileActionMsg && !isCollapsed && (
             <div className="mb-2 rounded-lg bg-[#155B49] px-3 py-1.5 text-[11px] font-medium text-white/95">
               {profileActionMsg}
@@ -317,7 +352,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => triggerProfileAction('Signed out of session')}
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    onCloseMobile();
+                    onLogout();
+                  }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#A62B21] hover:bg-[#FCEAE7]/60 transition-colors"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -327,38 +366,56 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => !isCollapsed && setProfileMenuOpen((prev) => !prev)}
-            title={isCollapsed ? `${displayName} • ${displaySubtitle}` : undefined}
-            aria-expanded={profileMenuOpen}
-            className={`flex w-full items-center rounded-xl border border-white/10 bg-white/6 p-2.5 text-left transition-colors hover:bg-white/10 ${
-              isCollapsed ? 'justify-center' : 'justify-between gap-2.5'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-[var(--cc-sidebar-active)] text-xs font-semibold text-white">
-                {displayInitials}
+          <div className={`flex items-center gap-2 ${isCollapsed ? 'flex-col' : ''}`}>
+            <button
+              type="button"
+              onClick={() => !isCollapsed && setProfileMenuOpen((prev) => !prev)}
+              title={isCollapsed ? `${displayName} • ${displaySubtitle}` : undefined}
+              aria-expanded={profileMenuOpen}
+              className={`flex flex-1 min-w-0 items-center rounded-xl border border-white/10 bg-white/6 p-2.5 text-left transition-colors hover:bg-white/10 ${
+                isCollapsed ? 'justify-center w-full' : 'justify-between gap-2.5'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-[var(--cc-sidebar-active)] text-xs font-semibold text-white">
+                  {displayInitials}
+                </div>
+                {!isCollapsed && (
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold text-white">
+                      {displayName}
+                    </p>
+                    <p className="truncate text-[11px] text-white/65">
+                      {displaySubtitle}
+                    </p>
+                  </div>
+                )}
               </div>
               {!isCollapsed && (
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-white">
-                    {displayName}
-                  </p>
-                  <p className="truncate text-[11px] text-white/65">
-                    {displaySubtitle}
-                  </p>
-                </div>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-white/65 transition-transform duration-150 ${
+                    profileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
               )}
-            </div>
-            {!isCollapsed && (
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-white/65 transition-transform duration-150 ${
-                  profileMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
-            )}
-          </button>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProfileMenuOpen(false);
+                onCloseMobile();
+                onLogout();
+              }}
+              title="Logout"
+              aria-label="Logout"
+              className={`flex shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-white/85 transition-colors hover:bg-[#A62B21] hover:border-[#A62B21] hover:text-white ${
+                isCollapsed ? 'w-full p-2.5' : 'h-[54px] w-10'
+              }`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -13,6 +13,7 @@ const URGENCY_VARIANT: Record<UrgencyLevel, BadgeVariant> = {
 const STATUS_VARIANT: Record<RequestStatus, BadgeVariant> = {
   Submitted: 'neutral',
   'AI Triaged': 'success',
+  'Under Review': 'info',
   'In Progress': 'info',
   'Awaiting Student': 'warning',
   Resolved: 'success',

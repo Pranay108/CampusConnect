@@ -11,12 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import type { NavId, SupportRequest } from '../types/navigation';
+import type { UserRole } from '../services/auth';
 import { KNOWLEDGE_ARTICLES } from '../data/mockData';
 import { NAV_ITEMS } from './Sidebar';
 import { maskPiiInText } from '../utils/privacyMask';
 
 interface TopNavbarProps {
   activeNav: NavId;
+  userRole?: UserRole;
   requests: SupportRequest[];
   anonymousMode: boolean;
   onToggleAnonymousMode: () => void;
@@ -87,6 +89,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
   activeNav,
+  userRole = 'student',
   requests,
   anonymousMode,
   onToggleAnonymousMode,
@@ -313,15 +316,17 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           <Search className="h-4 w-4" />
         </button>
 
-        {/* Ask AI Button */}
-        <button
-          type="button"
-          onClick={() => onNavigate('ai-assistant')}
-          className="cc-theme-transition inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--cc-primary)] px-3.5 sm:px-4 text-xs font-semibold text-white shadow-xs hover:bg-[var(--cc-primary-hover)] active:scale-[0.98]"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-white" />
-          <span className="hidden xs:inline sm:inline">Ask AI</span>
-        </button>
+        {/* Ask AI Button (Student only) */}
+        {userRole === 'student' && (
+          <button
+            type="button"
+            onClick={() => onNavigate('ai-assistant')}
+            className="cc-theme-transition inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--cc-primary)] px-3.5 sm:px-4 text-xs font-semibold text-white shadow-xs hover:bg-[var(--cc-primary-hover)] active:scale-[0.98]"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-white" />
+            <span className="hidden xs:inline sm:inline">Ask AI</span>
+          </button>
+        )}
 
         {/* Notification Bell */}
         <div ref={notifRef} className="relative">
@@ -394,44 +399,46 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           )}
         </div>
 
-        {/* Anonymous Mode Toggle Button (After Notification Bell, Before Right Edge) */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={anonymousMode}
-          aria-label="Toggle Anonymous Mode"
-          onClick={onToggleAnonymousMode}
-          className={`cc-theme-transition inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/40 ${
-            anonymousMode
-              ? 'border-[#073B32] bg-[#073B32] text-white shadow-xs hover:bg-[#0D4D4A]'
-              : 'border-[#C8D6CD] bg-[#F3F8F4] text-[#073B32] hover:bg-[#E9F3EB]'
-          }`}
-        >
-          {/* Shield with Eye-Off Icon */}
-          <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-            <Shield className="h-4 w-4" strokeWidth={1.9} />
-            <EyeOff
-              className="absolute h-2 w-2"
-              strokeWidth={2.4}
-            />
-          </span>
-
-          <span className="hidden md:inline">Anonymous</span>
-
-          {/* Modern Toggle Switch */}
-          <span
-            aria-hidden="true"
-            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-250 ${
-              anonymousMode ? 'bg-white/25' : 'bg-[#B9CBBF]'
+        {/* Anonymous Mode Toggle Button (Student submission only) */}
+        {userRole === 'student' && activeNav === 'submit-request' && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={anonymousMode}
+            aria-label="Toggle Anonymous Mode"
+            onClick={onToggleAnonymousMode}
+            className={`cc-theme-transition inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/40 ${
+              anonymousMode
+                ? 'border-[#073B32] bg-[#073B32] text-white shadow-xs hover:bg-[#0D4D4A]'
+                : 'border-[#C8D6CD] bg-[#F3F8F4] text-[#073B32] hover:bg-[#E9F3EB]'
             }`}
           >
+            {/* Shield with Eye-Off Icon */}
+            <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+              <Shield className="h-4 w-4" strokeWidth={1.9} />
+              <EyeOff
+                className="absolute h-2 w-2"
+                strokeWidth={2.4}
+              />
+            </span>
+
+            <span className="hidden md:inline">Anonymous</span>
+
+            {/* Modern Toggle Switch */}
             <span
-              className={`inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform duration-250 ${
-                anonymousMode ? 'translate-x-3.5' : 'translate-x-0.5'
+              aria-hidden="true"
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-250 ${
+                anonymousMode ? 'bg-white/25' : 'bg-[#B9CBBF]'
               }`}
-            />
-          </span>
-        </button>
+            >
+              <span
+                className={`inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform duration-250 ${
+                  anonymousMode ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Expandable Mobile Search Bar */}
